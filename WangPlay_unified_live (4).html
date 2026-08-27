@@ -1,0 +1,1066 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WangPlay — 통합 배팅·선물 터미널</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#080B14; --surface:#0F1523; --surface2:#141B2C; --surface3:#1B2438;
+  --line:#1E2532; --line2:#2A3342; --text:#DCE3EE; --muted:#788599; --faint:#4B5568;
+  --banker:#E5484D; --banker-dim:#7d2b2e; --player:#4E9FFF; --player-dim:#2b5488;
+  --gold:#E0B341; --gold-dim:#7a6224; --felt:#14324a;
+  --long:#3DD68C; --short:#E5484D; --live:#3DD68C;
+  --radius:4px; --mono:'IBM Plex Mono',monospace; --disp:'Space Grotesk',sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{background:var(--ink);color:var(--text);font-family:var(--disp);font-size:13px;line-height:1.4;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+::selection{background:var(--gold);color:var(--ink)}
+.mono{font-family:var(--mono)}
+.app{display:flex;flex-direction:column;min-height:100vh}
+
+/* 헤더 */
+header{border-bottom:1px solid var(--line);background:linear-gradient(180deg,#0d111a,#080A0F);padding:12px 20px;display:flex;align-items:center;gap:20px;flex-wrap:wrap;position:sticky;top:0;z-index:50}
+.brand{display:flex;align-items:center;gap:11px}
+.brand .glyph{width:32px;height:32px;border-radius:50%;background:radial-gradient(circle at 35% 30%,var(--felt),#0d2a22);border:1px solid var(--line2);display:grid;place-items:center;font-weight:700;font-size:14px;color:var(--gold);box-shadow:inset 0 1px 2px rgba(255,255,255,.06)}
+.brand h1{font-size:15px;font-weight:600;letter-spacing:-.01em}
+.brand .sub{font-family:var(--mono);font-size:9px;color:var(--faint);letter-spacing:.14em;text-transform:uppercase;margin-top:1px}
+.hstat{display:flex;flex-direction:column;gap:1px;padding:0 14px;border-left:1px solid var(--line)}
+.hstat .k{font-family:var(--mono);font-size:9px;color:var(--faint);letter-spacing:.1em;text-transform:uppercase}
+.hstat .v{font-family:var(--mono);font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
+.hstat .v.up{color:var(--live)} .hstat .v.down{color:var(--banker)}
+.hstat .v.big{font-size:19px}
+.spacer{flex:1}
+.botstate{display:flex;align-items:center;gap:10px}
+.pill{font-family:var(--mono);font-size:10px;letter-spacing:.08em;padding:5px 10px;border-radius:20px;border:1px solid var(--line2);display:flex;align-items:center;gap:6px;text-transform:uppercase}
+.pill .dot{width:6px;height:6px;border-radius:50%;background:var(--faint)}
+.pill.running{border-color:var(--live);color:var(--live)}
+.pill.running .dot{background:var(--live);box-shadow:0 0 8px var(--live);animation:pulse 1.6s infinite}
+.pill.stopped{border-color:var(--banker);color:var(--banker)} .pill.stopped .dot{background:var(--banker)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.btn{font-family:var(--disp);font-weight:500;font-size:12.5px;padding:7px 14px;border-radius:var(--radius);cursor:pointer;border:1px solid var(--line2);background:var(--surface2);color:var(--text);transition:.15s}
+.btn:hover{border-color:var(--gold);color:var(--gold)}
+.btn.primary{background:var(--gold);color:var(--ink);border-color:var(--gold);font-weight:600}
+.btn.primary:hover{background:#f0c655}
+.btn.danger:hover{border-color:var(--banker);color:var(--banker)}
+
+/* 포트폴리오 배분 스트립 */
+.alloc{display:flex;align-items:stretch;border-bottom:1px solid var(--line);background:var(--surface)}
+.alloc-total{padding:12px 20px;border-right:1px solid var(--line);display:flex;flex-direction:column;justify-content:center;min-width:230px}
+.alloc-total .k{font-family:var(--mono);font-size:9px;color:var(--faint);letter-spacing:.12em;text-transform:uppercase}
+.alloc-total .v{font-family:var(--mono);font-size:24px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.01em;margin-top:2px}
+.alloc-total .set{display:flex;align-items:center;gap:6px;margin-top:9px}
+.alloc-total .set input{width:130px;background:var(--ink);border:1px solid var(--line2);border-radius:var(--radius);color:var(--text);font-family:var(--mono);font-size:12px;padding:5px 8px;font-variant-numeric:tabular-nums}
+.alloc-total .set input:focus{outline:none;border-color:var(--gold)}
+.alloc-total .set .btn{padding:5px 10px;font-size:11px}
+.alloc-bar{flex:1;padding:12px 20px;display:flex;flex-direction:column;justify-content:center;gap:9px}
+.alloc-bar .track{height:14px;border-radius:7px;overflow:hidden;display:flex;background:var(--surface3);border:1px solid var(--line)}
+.alloc-bar .seg{height:100%;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:9px;color:var(--ink);font-weight:600;transition:width .5s}
+.alloc-bar .seg.bac{background:linear-gradient(90deg,var(--banker),#c93e42)}
+.alloc-bar .seg.coin{background:linear-gradient(90deg,var(--player),#3a7fd6)}
+.alloc-bar .seg.gold{background:linear-gradient(90deg,var(--gold),#c99a2e)}
+.alloc-legend{display:flex;gap:20px;flex-wrap:wrap}
+.alloc-leg{display:flex;align-items:center;gap:8px}
+.alloc-leg .sw{width:9px;height:9px;border-radius:2px}
+.alloc-leg .sw.bac{background:var(--banker)} .alloc-leg .sw.coin{background:var(--player)} .alloc-leg .sw.gold{background:var(--gold)}
+.alloc-leg .lg-txt .nm{font-size:11px;font-weight:500}
+.alloc-leg .lg-txt .dt{font-family:var(--mono);font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums}
+.alloc-leg .lg-txt .dt b{font-variant-numeric:tabular-nums}
+.alloc-leg .lg-txt .pnl-up{color:var(--live)} .alloc-leg .lg-txt .pnl-down{color:var(--banker)}
+
+/* 파이프라인 */
+.pipeline{display:flex;border-bottom:1px solid var(--line);background:var(--surface)}
+.pipe-node{flex:1;padding:10px 18px;position:relative;display:flex;align-items:center;gap:12px;border-right:1px solid var(--line)}
+.pipe-node:last-child{border-right:none}
+.pipe-icon{width:34px;height:34px;border-radius:var(--radius);display:grid;place-items:center;font-size:16px;flex-shrink:0;background:var(--surface2);border:1px solid var(--line2)}
+.pipe-txt .lbl{font-family:var(--mono);font-size:9px;color:var(--faint);letter-spacing:.12em;text-transform:uppercase}
+.pipe-txt .val{font-size:13px;font-weight:600;margin-top:1px}
+.pipe-txt .meta{font-family:var(--mono);font-size:10px;color:var(--muted);margin-top:1px}
+.pipe-arrow{position:absolute;right:-9px;top:50%;transform:translateY(-50%);width:18px;height:18px;z-index:2;background:var(--surface);border:1px solid var(--line);border-radius:50%;display:grid;place-items:center;color:var(--faint);font-size:10px}
+.pipe-node.active .pipe-icon{border-color:var(--live);color:var(--live);box-shadow:0 0 0 1px var(--live) inset}
+.pmw-logo{margin-left:auto;flex-shrink:0}
+
+/* 메인 */
+.main{flex:1;display:grid;grid-template-columns:minmax(360px,1.5fr) minmax(340px,1.2fr) minmax(250px,.85fr);gap:1px;background:var(--line)}
+.col{background:var(--ink);display:flex;flex-direction:column;min-height:0}
+.col-head{padding:10px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;background:var(--surface);position:sticky;top:0;z-index:5}
+.col-head .title{display:flex;align-items:center;gap:8px}
+.col-head .title .n{font-family:var(--mono);font-size:9px;color:var(--gold);border:1px solid var(--gold-dim);border-radius:3px;padding:1px 5px}
+.col-head h2{font-size:12.5px;font-weight:600}
+.col-head .count{font-family:var(--mono);font-size:10.5px;color:var(--muted)}
+.col-body{overflow-y:auto;flex:1;padding:11px}
+.col-body::-webkit-scrollbar{width:6px}
+.col-body::-webkit-scrollbar-thumb{background:var(--line2);border-radius:4px}
+
+/* 코인 차트 */
+.chart-card{border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);margin-bottom:11px;overflow:hidden}
+.chart-head{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;border-bottom:1px solid var(--line)}
+.chart-sym{display:flex;align-items:center;gap:8px}
+.chart-sym .badge{font-family:var(--mono);font-size:9px;background:var(--surface3);color:var(--gold);padding:2px 6px;border-radius:3px;letter-spacing:.05em}
+.chart-sym .pair{font-family:var(--mono);font-size:14px;font-weight:600}
+.chart-price{text-align:right}
+.chart-price .p{font-family:var(--mono);font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
+.chart-price .chg{font-family:var(--mono);font-size:10px;font-variant-numeric:tabular-nums}
+.chart-price .chg.up{color:var(--long)} .chart-price .chg.down{color:var(--short)}
+.chart-canvas-wrap{position:relative;height:190px;background:var(--surface)}
+#coinChart{display:block;width:100%;height:100%}
+.chart-conn{position:absolute;top:8px;left:12px;font-family:var(--mono);font-size:9px;color:var(--faint);display:flex;align-items:center;gap:5px}
+.chart-conn .cd{width:6px;height:6px;border-radius:50%;background:var(--faint)}
+.chart-conn .cd.up{background:var(--live);box-shadow:0 0 6px var(--live)}
+
+/* 코인 시그널 */
+.csig{border:1px solid var(--line);border-radius:var(--radius);padding:9px 11px;margin-bottom:7px;background:var(--surface);display:flex;align-items:center;gap:10px}
+.csig.gold{border-color:var(--gold-dim);background:linear-gradient(90deg,rgba(224,179,65,.05),var(--surface))}
+.csig .side{font-family:var(--mono);font-size:9px;font-weight:600;padding:2px 7px;border-radius:3px;letter-spacing:.05em;flex-shrink:0}
+.csig .side.LONG{background:rgba(61,214,140,.14);color:var(--long)}
+.csig .side.SHORT{background:rgba(229,72,77,.14);color:var(--short)}
+.csig .sym{font-family:var(--mono);font-size:12px;font-weight:600;min-width:78px;display:flex;align-items:center;gap:5px}
+.csig .sym .asset{font-size:8px;padding:1px 4px;border-radius:2px;font-weight:600;letter-spacing:.03em}
+.csig .sym .asset.coin{background:rgba(78,159,255,.16);color:var(--player)}
+.csig .sym .asset.gold{background:rgba(224,179,65,.18);color:var(--gold)}
+.csig .info{flex:1;font-family:var(--mono);font-size:10px;color:var(--muted);line-height:1.5}
+.csig .info b{color:var(--text)}
+.csig .pnl{font-family:var(--mono);font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;text-align:right;min-width:62px}
+.csig .pnl.up{color:var(--long)} .csig .pnl.down{color:var(--short)}
+.csig .lev{font-family:var(--mono);font-size:9px;color:var(--gold);border:1px solid var(--gold-dim);border-radius:3px;padding:1px 4px}
+
+/* 바카라 시그널 */
+.sig{border:1px solid var(--line);border-radius:var(--radius);padding:9px 11px;margin-bottom:7px;background:var(--surface);transition:.2s}
+.sig.entry{border-color:var(--gold);background:linear-gradient(90deg,rgba(224,179,65,.07),var(--surface))}
+.sig .row1{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.sig .room{font-size:12px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sig .stage{font-family:var(--mono);font-size:8.5px;letter-spacing:.08em;text-transform:uppercase;padding:2px 6px;border-radius:10px;flex-shrink:0}
+.stage.waiting{background:var(--surface3);color:var(--muted)}
+.stage.imminent{background:var(--gold-dim);color:var(--gold)}
+.stage.entry{background:var(--gold);color:var(--ink);font-weight:600}
+.stage.win{background:rgba(61,214,140,.15);color:var(--live)}
+.stage.loss{background:rgba(229,72,77,.15);color:var(--banker)}
+.sig .row2{display:flex;align-items:center;gap:10px;font-family:var(--mono);font-size:10.5px}
+.pick-chip{display:inline-flex;align-items:center;gap:5px;font-weight:600}
+.pick-chip .pd{width:8px;height:8px;border-radius:50%}
+.pd.B{background:var(--banker)} .pd.P{background:var(--player)}
+.pick-chip.B{color:var(--banker)} .pick-chip.P{color:var(--player)}
+.sig .countdown{margin-left:auto;color:var(--muted)}
+.sig .countdown b{color:var(--text);font-size:12px}
+.sig .prog{height:3px;background:var(--surface3);border-radius:2px;margin-top:7px;overflow:hidden}
+.sig .prog i{display:block;height:100%;background:var(--gold);transition:width .4s}
+
+/* ALG 엔진 컴팩트 */
+.eng-mini{border:1px solid var(--line2);border-radius:var(--radius);background:linear-gradient(160deg,var(--surface2),var(--surface));padding:11px 13px;margin-bottom:11px}
+.eng-mini .em-top{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:10px}
+.eng-mini .k{font-family:var(--mono);font-size:9px;color:var(--faint);letter-spacing:.1em;text-transform:uppercase}
+.eng-mini .v{font-family:var(--mono);font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;margin-top:2px}
+.eng-mini .vp{text-align:right}
+.eng-mini .vp .v{font-size:15px} .eng-mini .vp .v.up{color:var(--live)} .eng-mini .vp .v.down{color:var(--banker)}
+.alg-row{display:flex;flex-wrap:wrap;gap:6px}
+.alg-chip{border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);padding:6px 9px;display:flex;align-items:center;gap:7px;cursor:pointer;transition:.2s;flex:1;min-width:96px}
+.alg-chip.on{border-color:var(--felt)}
+.alg-chip.betting{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold-dim) inset}
+.alg-chip .an{font-family:var(--mono);font-size:11px;font-weight:600}
+.alg-chip.on .an{color:var(--live)} .alg-chip:not(.on) .an{color:var(--faint)}
+.alg-chip .as{font-family:var(--mono);font-size:9.5px;color:var(--muted);margin-left:auto;font-variant-numeric:tabular-nums}
+.alg-chip.betting .as{color:var(--gold)}
+.alg-chip .stp{font-family:var(--mono);font-size:9px;background:var(--surface3);padding:1px 5px;border-radius:3px;font-variant-numeric:tabular-nums}
+.alg-chip.betting .stp{background:var(--gold);color:var(--ink)}
+
+/* 실소켓 유저 */
+.usr{border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);padding:9px 11px;margin-bottom:8px}
+.usr.betting{border-color:var(--line2)}
+.usr .uh{display:flex;align-items:center;justify-content:space-between;margin-bottom:7px}
+.usr .uname{display:flex;align-items:center;gap:7px;font-family:var(--mono);font-size:12px;font-weight:600}
+.usr .conn{width:6px;height:6px;border-radius:50%;background:var(--live);box-shadow:0 0 6px var(--live)}
+.usr .strat{font-family:var(--mono);font-size:8.5px;letter-spacing:.05em;padding:2px 6px;border-radius:10px}
+.strat.bac{background:rgba(229,72,77,.12);color:var(--banker)}
+.strat.coin{background:rgba(78,159,255,.14);color:var(--player)}
+.strat.gold{background:rgba(224,179,65,.14);color:var(--gold)}
+.usr .urow{display:flex;align-items:center;justify-content:space-between;font-family:var(--mono);font-size:10.5px;padding:2px 0;color:var(--muted)}
+.usr .urow b{color:var(--text);font-variant-numeric:tabular-nums;font-weight:500}
+.usr .urow b.up{color:var(--live)} .usr .urow b.down{color:var(--banker)}
+.usr .lastbet{margin-top:6px;font-family:var(--mono);font-size:9.5px;padding:5px 7px;background:var(--surface2);border-radius:3px;color:var(--muted);min-height:0;transition:.2s}
+
+/* 하단 3열: 금선물 차트 + 블로터 + 카피트레이딩 */
+.bottom{border-top:1px solid var(--line);display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:1px;background:var(--line)}
+.bottom-panel{background:var(--surface);padding:9px 14px;min-width:0;display:flex;flex-direction:column}
+.bp-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.bp-head .t{font-family:var(--mono);font-size:9px;color:var(--faint);letter-spacing:.12em;text-transform:uppercase}
+.bp-head .t .dot-gold{color:var(--gold)}
+.bp-head .rm-cnt{font-family:var(--mono);font-size:11px}
+.bp-head .bl-legend{font-family:var(--mono);font-size:9px;color:var(--faint);display:flex;align-items:center;gap:8px}
+.bl-legend .lg-dot{width:7px;height:7px;border-radius:50%;display:inline-block;margin-right:2px;vertical-align:middle}
+.bl-legend .lg-dot.lg{background:var(--long)}.bl-legend .lg-dot.sh{background:var(--short)}.bl-legend .lg-dot.gd{background:var(--gold)}
+/* 금 미니차트 */
+.gold-chart-wrap{position:relative;height:88px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);margin-bottom:7px}
+#goldChart{display:block;width:100%;height:100%}
+.gold-price{position:absolute;top:6px;left:10px;font-family:var(--mono);font-size:11px}
+.gold-price .p{font-weight:600;color:var(--gold)}
+.gold-price .chg{font-size:9px} .gold-price .chg.up{color:var(--long)} .gold-price .chg.down{color:var(--short)}
+.gold-sig{font-family:var(--mono);font-size:10px;color:var(--muted);padding:4px 0;border-bottom:1px solid rgba(42,58,52,.4);display:flex;align-items:center;gap:8px}
+.gold-sig:last-child{border-bottom:none}
+.gold-sig .gs-side{font-weight:600;font-size:9px;padding:1px 5px;border-radius:3px}
+.gold-sig .gs-side.LONG{background:rgba(61,214,140,.14);color:var(--long)}
+.gold-sig .gs-side.SHORT{background:rgba(229,72,77,.14);color:var(--short)}
+.gold-sig .gs-sym{color:var(--gold);font-weight:600;min-width:28px}
+.gold-sig .gs-pnl{margin-left:auto;font-weight:600}
+.gold-sig .gs-pnl.up{color:var(--long)} .gold-sig .gs-pnl.down{color:var(--short)}
+.gold-sigs{overflow-y:auto;flex:1}
+.gold-empty{font-family:var(--mono);font-size:10px;color:var(--faint);padding:8px 2px}
+/* 블로터 */
+.blotter{height:126px;overflow-y:auto;background:var(--ink);border:1px solid var(--line);border-radius:var(--radius);padding:4px 8px}
+.blotter::-webkit-scrollbar{width:6px}.blotter::-webkit-scrollbar-thumb{background:var(--line2);border-radius:4px}
+.blotter-empty{font-family:var(--mono);font-size:10px;color:var(--faint);padding:12px 4px}
+.blotter-row{display:flex;align-items:center;gap:8px;padding:3px 2px;border-bottom:1px solid rgba(42,58,52,.4);font-family:var(--mono);font-size:10.5px}
+.blotter-row:last-child{border-bottom:none}
+.blotter-row .bt-ts{color:var(--faint);flex-shrink:0}
+.blotter-row .bt-sym{font-weight:600;padding:1px 5px;border-radius:3px;flex-shrink:0;min-width:40px;text-align:center}
+.blotter-row .bt-sym.coin{background:rgba(78,159,255,.14);color:var(--player)}
+.blotter-row .bt-sym.gold{background:rgba(224,179,65,.16);color:var(--gold)}
+.blotter-row .bt-side{font-size:9px;font-weight:600;flex-shrink:0}
+.blotter-row .bt-side.LONG{color:var(--long)} .blotter-row .bt-side.SHORT{color:var(--short)}
+.blotter-row .bt-txt{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.blotter-row .bt-txt.lg{color:var(--long)} .blotter-row .bt-txt.sh{color:var(--short)}
+/* 카피트레이딩 */
+.copy-panel{display:flex;flex-direction:column;gap:7px;flex:1}
+.copy-chart-wrap{position:relative;height:64px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
+#copyChart{display:block;width:100%;height:100%}
+.copy-stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+.copy-stat{background:var(--surface2);border:1px solid var(--line);border-radius:var(--radius);padding:6px 8px}
+.copy-stat .k{font-family:var(--mono);font-size:8.5px;color:var(--faint);letter-spacing:.06em;text-transform:uppercase}
+.copy-stat .v{font-family:var(--mono);font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;margin-top:2px}
+.copy-stat .v.up{color:var(--long)} .copy-stat .v.down{color:var(--short)}
+.copy-meta{display:flex;align-items:center;justify-content:space-between;font-family:var(--mono);font-size:9.5px;color:var(--muted)}
+.copy-meta a{color:var(--gold);text-decoration:none}
+.copy-meta a:hover{text-decoration:underline}
+.copy-badge{font-family:var(--mono);font-size:8px;letter-spacing:.05em;padding:1px 5px;border-radius:3px;background:rgba(224,179,65,.14);color:var(--gold)}
+
+/* 티커 */
+.ticker{border-top:1px solid var(--line);background:var(--ink);padding:6px 18px;height:30px;overflow:hidden;display:flex;align-items:center;gap:10px}
+.ticker .tk-lbl{font-family:var(--mono);font-size:9px;color:var(--gold);letter-spacing:.14em;text-transform:uppercase;flex-shrink:0}
+.ticker .tk-stream{flex:1;overflow:hidden;position:relative;height:15px}
+.tk-line{font-family:var(--mono);font-size:10.5px;color:var(--muted);white-space:nowrap;position:absolute;top:0;left:0;animation:tickin .35s ease-out}
+.tk-line .ts{color:var(--faint)} .tk-line .ok{color:var(--live)} .tk-line .bad{color:var(--banker)} .tk-line .warnc{color:var(--gold)} .tk-line .lg{color:var(--long)} .tk-line .sh{color:var(--short)}
+@keyframes tickin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+@media(max-width:1200px){
+  .main{grid-template-columns:1fr 1fr} .col:last-child{grid-column:span 2}
+  .alloc{flex-direction:column} .alloc-total{border-right:none;border-bottom:1px solid var(--line)}
+}
+@media(max-width:800px){.main{grid-template-columns:1fr}.col:last-child{grid-column:auto}.pipeline{flex-direction:column}.pipe-node{border-right:none;border-bottom:1px solid var(--line)}.pipe-arrow{display:none}.col-body{max-height:400px}.bottom{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <div class="brand">
+      <div class="glyph">W</div>
+      <div><h1>WangPlay 통합 터미널</h1><div class="sub">Baccarat · Futures · Real-Socket</div></div>
+    </div>
+    <div class="hstat">
+      <span class="k">총 포트폴리오</span>
+      <span class="v big mono" id="hTotal">₩0</span>
+    </div>
+    <div class="hstat">
+      <span class="k">누적 손익</span>
+      <span class="v mono up" id="hPnl">+₩0</span>
+    </div>
+    <div class="spacer"></div>
+    <div class="botstate">
+      <div class="pill stopped" id="botPill"><span class="dot"></span><span id="botPillTxt">정지</span></div>
+      <button class="btn" id="btnReset">리셋</button>
+      <button class="btn primary" id="btnBot">봇 시작</button>
+    </div>
+  </header>
+
+  <!-- 포트폴리오 배분 -->
+  <div class="alloc">
+    <div class="alloc-total">
+      <span class="k">운용 자본 (조각투자)</span>
+      <span class="v mono" id="allocTotal">₩100,000,000</span>
+      <div class="set">
+        <input type="text" id="startBal" value="100,000,000" inputmode="numeric">
+        <button class="btn primary" id="btnApplyBal">적용</button>
+      </div>
+    </div>
+    <div class="alloc-bar">
+      <div class="track">
+        <div class="seg bac" id="segBac" style="width:60%">바카라 60%</div>
+        <div class="seg coin" id="segCoin" style="width:40%">코인 40%</div>
+        <div class="seg gold" id="segGold" style="width:0%;display:none">금 0%</div>
+      </div>
+      <div class="alloc-legend">
+        <div class="alloc-leg">
+          <span class="sw bac"></span>
+          <div class="lg-txt"><div class="nm">바카라 자동배팅</div><div class="dt" id="legBac">운용 <b>₩50,000,000</b> · <span class="pnl-up">+₩0</span></div></div>
+        </div>
+        <div class="alloc-leg">
+          <span class="sw coin"></span>
+          <div class="lg-txt"><div class="nm">코인 선물 (펀딩 롱숏)</div><div class="dt" id="legCoin">운용 <b>₩30,000,000</b> · <span class="pnl-up">+₩0</span></div></div>
+        </div>
+        <div class="alloc-leg">
+          <span class="sw gold"></span>
+          <div class="lg-txt"><div class="nm">금 선물 (XAU·XAG)</div><div class="dt" id="legGold">운용 <b>₩20,000,000</b> · <span class="pnl-up">+₩0</span></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 파이프라인 -->
+  <div class="pipeline">
+    <div class="pipe-node" id="pn-crawl">
+      <div class="pipe-icon">📡</div>
+      <div class="pipe-txt"><div class="lbl">시그널 수신</div><div class="val">바카라 · 선물</div><div class="meta" id="pmCrawl">crawler · binance ws · 대기중</div></div>
+      <div class="pipe-arrow">→</div>
+    </div>
+    <div class="pipe-node" id="pn-engine">
+      <div class="pipe-icon">⚙️</div>
+      <div class="pipe-txt"><div class="lbl">오토 엔진</div><div class="val">ALG1–6 · 펀딩 롱숏</div><div class="meta" id="pmEngine">bet-engine · 대기중</div></div>
+      <div class="pipe-arrow">→</div>
+    </div>
+    <div class="pipe-node" id="pn-exe">
+      <div class="pipe-icon">🔌</div>
+      <div class="pipe-txt"><div class="lbl">실소켓 실행</div><div class="val">배팅 전송</div><div class="meta" id="pmExe">real_bet_signal · 대기중</div></div>
+      <!-- PMW777 로고 -->
+      <div class="pmw-logo">
+        <svg width="118" height="34" viewBox="0 0 118 34" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="pmwG" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#F4D06A"/><stop offset="0.5" stop-color="#E0B341"/><stop offset="1" stop-color="#B8891F"/>
+            </linearGradient>
+            <linearGradient id="pmwR" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#E5484D"/><stop offset="1" stop-color="#B02F33"/>
+            </linearGradient>
+          </defs>
+          <rect x="0.5" y="0.5" width="117" height="33" rx="5" fill="#0d1512" stroke="#35473F"/>
+          <!-- 스페이드 -->
+          <path d="M12 6.5 C12 6.5 6.5 11 6.5 14 C6.5 16.2 8.2 17.5 10 17.5 C10.8 17.5 11.4 17.2 12 16.7 C11.6 18.5 10.8 19.8 9.5 20.5 L14.5 20.5 C13.2 19.8 12.4 18.5 12 16.7 C12.6 17.2 13.2 17.5 14 17.5 C15.8 17.5 17.5 16.2 17.5 14 C17.5 11 12 6.5 12 6.5 Z" fill="url(#pmwR)"/>
+          <text x="25" y="16.5" font-family="'Space Grotesk',sans-serif" font-size="13" font-weight="700" fill="#E9EFEB">PMW</text>
+          <text x="62" y="16.5" font-family="'IBM Plex Mono',monospace" font-size="13" font-weight="700" fill="url(#pmwG)" letter-spacing="1">777</text>
+          <text x="25" y="27" font-family="'IBM Plex Mono',monospace" font-size="7" fill="#556860" letter-spacing="2.5">REAL SOCKET · LIVE</text>
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  <!-- 메인 3열 -->
+  <div class="main">
+
+    <!-- 좌: 코인 선물 -->
+    <section class="col">
+      <div class="col-head"><div class="title"><span class="n">FUT</span><h2>코인 선물 · WANG Quant</h2></div><span class="count" id="coinCount">0 포지션</span></div>
+      <div class="col-body">
+        <div class="chart-card">
+          <div class="chart-head">
+            <div class="chart-sym"><span class="badge">PERP</span><span class="pair" id="chartPair">BTCUSDT</span></div>
+            <div class="chart-price"><div class="p" id="chartPrice">—</div><div class="chg" id="chartChg">0.00%</div></div>
+          </div>
+          <div class="chart-canvas-wrap">
+            <canvas id="coinChart"></canvas>
+            <div class="chart-conn"><span class="cd" id="wsDot"></span><span id="wsTxt">binance ws 연결 대기</span></div>
+          </div>
+        </div>
+        <div id="coinSigs"></div>
+      </div>
+    </section>
+
+    <!-- 중: 바카라 -->
+    <section class="col">
+      <div class="col-head"><div class="title"><span class="n">BAC</span><h2>바카라 자동배팅</h2></div><span class="count" id="engStatus">정지</span></div>
+      <div class="col-body">
+        <div class="eng-mini">
+          <div class="em-top">
+            <div><div class="k">바카라 운용 잔액</div><div class="v" id="bacBalance">₩60,000,000</div></div>
+            <div class="vp"><div class="k">손익 (수익률)</div><div class="v up" id="bacPnl">+₩0 (0.0%)</div></div>
+          </div>
+          <div class="alg-row" id="algRow"></div>
+        </div>
+        <div id="sigFeed"></div>
+      </div>
+    </section>
+
+    <!-- 우: 실소켓 유저 -->
+    <section class="col">
+      <div class="col-head"><div class="title"><span class="n">FILL</span><h2>실시간 체결 내역</h2></div><span class="count" id="fillCount">0 건</span></div>
+      <div class="col-body"><div id="fillList"></div></div>
+    </section>
+  </div>
+
+  <!-- 하단: 금선물 차트 + 선물 블로터 + 카피트레이딩 -->
+  <div class="bottom">
+    <div class="bottom-panel">
+      <div class="bp-head"><span class="t"><span class="dot-gold">◆</span> 금선물 XAUUSD</span><span class="copy-badge">GOLD</span></div>
+      <div class="gold-chart-wrap">
+        <canvas id="goldChart"></canvas>
+        <div class="gold-price"><span class="p" id="goldPrice">—</span> <span class="chg" id="goldChg">0.00%</span></div>
+      </div>
+      <div class="gold-sigs" id="goldSigs"></div>
+    </div>
+    <div class="bottom-panel">
+      <div class="bp-head"><span class="t">선물 체결 로그 · 코인 · 금</span><span class="bl-legend"><i class="lg-dot lg"></i>롱/익절 <i class="lg-dot sh"></i>숏/손절 <i class="lg-dot gd"></i>금</span></div>
+      <div class="blotter" id="blotter"></div>
+    </div>
+    <div class="bottom-panel">
+      <div class="bp-head"><span class="t">카피트레이딩 · Myfxbook</span><span class="copy-badge">LIVE</span></div>
+      <div class="copy-panel">
+        <div class="copy-chart-wrap"><canvas id="copyChart"></canvas></div>
+        <div class="copy-stats">
+          <div class="copy-stat"><div class="k">누적 수익</div><div class="v up" id="copyGain">+0%</div></div>
+          <div class="copy-stat"><div class="k">최대 낙폭</div><div class="v down" id="copyDd">0%</div></div>
+          <div class="copy-stat"><div class="k">카피어</div><div class="v" id="copyFollowers">0</div></div>
+        </div>
+        <div class="copy-meta">
+          <span>RoboForex #21554254</span>
+          <a href="https://www.myfxbook.com/" target="_blank" rel="noopener">Myfxbook에서 보기 ↗</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="ticker">
+    <span class="tk-lbl">LOG</span>
+    <div class="tk-stream" id="tkStream"><div class="tk-line"><span class="ts">--:--:--</span> 봇을 시작하면 시그널이 흐릅니다</div></div>
+  </div>
+
+</div>
+<script>
+// ===== WangPlay 통합 터미널 — 바카라 + 코인선물 =====
+const $ = id => document.getElementById(id);
+const won = n => '₩' + Math.round(n).toLocaleString('ko-KR');
+const usd = n => '$' + n.toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1});
+const now = () => { const d=new Date(); return [d.getHours(),d.getMinutes(),d.getSeconds()].map(x=>String(x).padStart(2,'0')).join(':'); };
+
+const ROOM_NAMES=['태국어 스피드 바카라 1','베트남어 스피드 바카라 1','스피드 바카라 A','스피드 바카라 B','한국어 스피드 바카라','스피드 바카라 C','스피드 바카라 D','라이트닝 바카라'];
+const ALGS=[{id:'ALG1',desc:'원투 12단',maxStep:12,on:true},{id:'ALG2',desc:'보조',maxStep:12,on:false},{id:'ALG3',desc:'역배팅',maxStep:12,on:false},{id:'ALG4',desc:'보조',maxStep:12,on:false},{id:'ALG5',desc:'페어마틴',maxStep:5,on:true},{id:'ALG6',desc:'6WIN발동',maxStep:12,on:false}];
+const COIN_SYMS=['ETHUSDT','SOLUSDT','XRPUSDT','DOGEUSDT','LINKUSDT','BNBUSDT','ADAUSDT','AVAXUSDT'];
+const GOLD_ASSETS=[{sym:'XAUUSD',name:'금',base:2640},{sym:'XAGUSD',name:'은',base:31}];
+
+// 실소켓 유저 — 랜덤 생성, 메인 오토의 "반대 양방(헤지)" 배팅
+const NAME_POOL=['whale','seoul','gold','martin','luck','royal','tiger','dragon','ace','moon','jackpot','vegas','macao','seven','king','btc','eth','neo','rich','max'];
+const USERS=[];
+function genUsers(){
+  USERS.length=0;
+  const cnt=6+Math.floor(Math.random()*3);       // 6~8명 랜덤
+  const used=new Set();
+  for(let i=0;i<cnt;i++){
+    let nm; do{ nm=NAME_POOL[Math.floor(Math.random()*NAME_POOL.length)]+'_'+(Math.floor(Math.random()*900)+100); }while(used.has(nm));
+    used.add(nm);
+    const r=Math.random();
+    const strat = r<0.5?'bac' : r<0.78?'coin' : 'gold';   // 바카라50 / 코인28 / 금22
+    const algo = strat==='bac' ? (Math.random()<0.5?'ALG1':'ALG5') : (Math.random()<0.5?'공격형':'안정형');
+    const bal=Math.round((15+Math.random()*45))*1000000; // 1500만~6000만 랜덤
+    USERS.push({name:nm,strat,algo,bal,start:bal});
+  }
+}
+genUsers();
+
+const state={
+  running:false,
+  total:100000000, startTotal:100000000,
+  bac:{bal:100000000,start:100000000}, coin:{bal:100000000,start:100000000}, gold:{bal:0,start:0},
+  allocBac:0.5, allocCoin:0.3, allocGold:0.2,
+  rooms:{}, algState:{}, road:[], counts:{B:0,P:0,T:0},
+  coinPos:[], blotter:[], fills:[],
+  btc:{price:0,prev:0,open:0}, candles:[],
+};
+ALGS.forEach(a=>state.algState[a.id]={step:1,room:null,pick:null,betting:false});
+
+// ========== 렌더 ==========
+function renderAllocation(){
+  state.total = state.bac.bal + state.coin.bal + state.gold.bal;
+  const pnl = state.total - state.startTotal;
+  $('hTotal').textContent = won(state.total);
+  $('allocTotal').textContent = won(state.total);
+  $('hPnl').textContent = (pnl>=0?'+':'')+won(pnl); $('hPnl').className='v mono '+(pnl>=0?'up':'down');
+  // 3분할 배분 바
+  const bp=state.bac.bal, cp=state.coin.bal, gp=state.gold.bal, sum=bp+cp+gp||1;
+  const bpct=Math.round(bp/sum*100), cpct=Math.round(cp/sum*100), gpct=100-bpct-cpct;
+  $('segBac').style.width=bpct+'%'; $('segBac').textContent='바카라 '+bpct+'%';
+  $('segCoin').style.width=cpct+'%'; $('segCoin').textContent='코인 '+cpct+'%';
+  $('segGold').style.width=gpct+'%'; $('segGold').textContent='금 '+gpct+'%';
+  // 레전드
+  const bPnl=state.bac.bal-state.bac.start, cPnl=state.coin.bal-state.coin.start, gPnl=state.gold.bal-state.gold.start;
+  $('legBac').innerHTML=`운용 <b>${won(state.bac.bal)}</b> · <span class="${bPnl>=0?'pnl-up':'pnl-down'}">${bPnl>=0?'+':''}${won(bPnl)}</span>`;
+  $('legCoin').innerHTML=`운용 <b>${won(state.coin.bal)}</b> · <span class="${cPnl>=0?'pnl-up':'pnl-down'}">${cPnl>=0?'+':''}${won(cPnl)}</span>`;
+  $('legGold').innerHTML=`운용 <b>${won(state.gold.bal)}</b> · <span class="${gPnl>=0?'pnl-up':'pnl-down'}">${gPnl>=0?'+':''}${won(gPnl)}</span>`;
+  // 바카라 패널
+  const bpct2=state.bac.start>0?(bPnl/state.bac.start*100):0;
+  $('bacBalance').textContent=won(state.bac.bal);
+  $('bacPnl').textContent=`${bPnl>=0?'+':''}${won(bPnl)} (${bpct2>=0?'+':''}${bpct2.toFixed(1)}%)`;
+  $('bacPnl').className='v '+(bPnl>=0?'up':'down');
+}
+
+function renderAlgs(){
+  const r=$('algRow'); r.innerHTML='';
+  ALGS.forEach(a=>{
+    const st=state.algState[a.id];
+    const el=document.createElement('div');
+    el.className='alg-chip '+(a.on?'on ':'')+(st.betting?'betting':'');
+    el.innerHTML=`<span class="an">${a.id}</span><span class="stp">${st.betting?st.step:'-'}/${a.maxStep}</span><span class="as">${st.betting?(st.pick==='B'?'뱅':'플'):a.desc}</span>`;
+    el.onclick=()=>{a.on=!a.on;log(`${a.id} ${a.on?'활성화':'비활성화'}`,'warnc');renderAlgs();};
+    r.appendChild(el);
+  });
+}
+
+function renderFills(){
+  const l=$('fillList'); if(!l)return; l.innerHTML='';
+  const fills=state.fills||[];
+  if(!fills.length){ l.innerHTML='<div class="blotter-empty" style="padding:10px 4px">체결 대기중 — 바카라·코인 청산이 여기 흐릅니다</div>'; return; }
+  fills.forEach(f=>{
+    const el=document.createElement('div'); el.className='usr'; el.style.padding='9px 11px';
+    if(f.kind==='bac'){
+      const win=f.win, pk=f.pick;
+      el.innerHTML=`<div class="uh"><div class="uname"><span class="strat bac" style="margin:0">BAC ${f.src}</span></div>
+        <span class="mono" style="font-size:9px;color:var(--faint)">${f.ts}</span></div>
+        <div class="urow"><span class="pick-chip ${pk}" style="font-size:11px"><span class="pd ${pk}"></span>${pk==='P'?'플레이어':'뱅커'}</span>
+        <b class="${win?'up':'down'}">${f.pnl>=0?'+':''}₩${(f.pnl||0).toLocaleString()}</b></div>
+        <div class="lastbet" style="margin-top:5px">${f.room} · ${f.result||''}</div>`;
+    } else {
+      const up=f.pnl>=0;
+      el.innerHTML=`<div class="uh"><div class="uname"><span class="strat coin" style="margin:0">COIN</span> <span class="mono" style="font-size:12px">${f.sym}</span></div>
+        <span class="mono" style="font-size:9px;color:var(--faint)">${f.ts}</span></div>
+        <div class="urow"><span style="font-family:var(--mono);font-size:10px;color:var(--muted)"><span style="color:${f.side==='LONG'?'var(--long)':'var(--short)'}">${f.side}</span> · 펀딩 ${(f.funding*100).toFixed(3)}%</span>
+        <b class="${up?'up':'down'}">${up?'+':''}${f.pnl.toFixed(2)}%</b></div>
+        <div class="lastbet" style="margin-top:5px">진입 $${f.entry} → 청산 $${f.exit||'—'}</div>`;
+    }
+    l.appendChild(el);
+  });
+  $('fillCount').textContent=fills.length+' 건';
+}
+function renderUsers(){
+  const l=$('usrList'); l.innerHTML='';
+  USERS.forEach(u=>{
+    const pnl=u.bal-u.start;
+    const stratCls = u.strat==='bac'?'bac':u.strat==='gold'?'gold':'coin';
+    const stratTxt = u.strat==='bac'?u.algo : u.strat==='gold'?'금·'+u.algo : '코인·'+u.algo;
+    const el=document.createElement('div');
+    el.className='usr'+(u._bet?' betting':'');
+    el.innerHTML=`
+      <div class="uh"><div class="uname"><span class="conn"></span>${u.name}</div>
+        <span class="strat ${stratCls}">${stratTxt}</span></div>
+      <div class="urow"><span>잔액</span><b>${won(u.bal)}</b></div>
+      <div class="urow"><span>손익</span><b class="${pnl>=0?'up':'down'}">${pnl>=0?'+':''}${won(pnl)}</b></div>
+      <div class="lastbet">${u._last||'대기중'}</div>`;
+    l.appendChild(el);
+  });
+  $('usrCount').textContent=USERS.length+' 연결';
+}
+
+function renderSignals(){
+  const feed=$('sigFeed');
+  const sigs=Object.values(state.rooms).sort((a,b)=>{const o={entry:0,imminent:1,waiting:2,win:3,loss:3};return (o[a.stage]-o[b.stage])||a.remaining-b.remaining;});
+  feed.innerHTML='';
+  sigs.forEach(s=>{
+    const el=document.createElement('div'); el.className='sig '+s.stage;
+    const pct=s.stage==='entry'?100:Math.max(0,100-(s.remaining/8*100));
+    el.innerHTML=`<div class="row1"><span class="room">${s.room}</span><span class="stage ${s.stage}">${stageLabel(s.stage)}</span></div>
+      <div class="row2"><span class="pick-chip ${s.pick}"><span class="pd ${s.pick}"></span>${s.pick==='B'?'뱅커':'플레이어'}</span>
+      <span class="countdown">${s.stage==='entry'?'배팅 진입':s.stage==='win'?'적중':s.stage==='loss'?'실패':`<b>${s.remaining}</b>판 전`}</span></div>
+      <div class="prog"><i style="width:${pct}%"></i></div>`;
+    feed.appendChild(el);
+  });
+}
+function stageLabel(s){return {waiting:'대기',imminent:'임박',entry:'진입',win:'승',loss:'패'}[s]||s;}
+
+function symName(p){ return p.type==='gold'?p.name : p.sym.replace('USDT',''); }
+function symLabel(p){ return p.type==='gold'?p.sym.replace('USD','') : p.sym.replace('USDT',''); }
+function renderCoinSigs(){
+  const c=$('coinSigs'); c.innerHTML='';
+  state.coinPos.forEach(p=>{
+    const el=document.createElement('div'); el.className='csig'+(p.type==='gold'?' gold':'');
+    const priceStr = p.type==='gold' ? '$'+p.entry.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}) : (p.entry>=1 ? '$'+p.entry.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}) : '$'+p.entry.toLocaleString('en-US',{minimumFractionDigits:4,maximumFractionDigits:5}));
+    const fundTxt = p.funding ? `${p.type==='gold'?'MA이격':'펀딩'} ${(p.funding*100).toFixed(3)}% · ` : '';
+    const tm = p.ts ? new Date(p.ts).toTimeString().slice(0,5) : '';
+    const line2 = p.closed ? `${p.algo} · <b>체결완료</b>${tm?' '+tm:''}` : `${p.algo} · 청산까지 <b>${p.ttl}</b>분`;
+    const line1 = p.entry>0 ? `진입 <b>${priceStr}</b> · ${fundTxt}<span class="lev">${p.lev}x</span>` : `${fundTxt}<span class="lev">${p.lev}x</span>`;
+    el.innerHTML=`<span class="side ${p.side}">${p.side}</span>
+      <span class="sym"><span class="asset ${p.type==='gold'?'gold':'coin'}">${p.type==='gold'?'금':'코인'}</span>${symName(p)}</span>
+      <div class="info">${line1}<br>${line2}</div>
+      <div class="pnl ${p.pnl>=0?'up':'down'}">${p.pnl>=0?'+':''}${p.pnl.toFixed(2)}%</div>`;
+    c.appendChild(el);
+  });
+  $('coinCount').textContent=state.coinPos.length+' 포지션';
+}
+function addBlotter(e){ state.blotter.unshift(e); if(state.blotter.length>50)state.blotter.pop(); renderBlotter(); }
+function renderBlotter(){
+  const b=$('blotter'); if(!b)return; b.innerHTML='';
+  if(!state.blotter.length){ b.innerHTML='<div class="blotter-empty">봇 가동 시 코인·금 선물 체결이 여기 흐릅니다</div>'; return; }
+  state.blotter.forEach(e=>{
+    const row=document.createElement('div'); row.className='blotter-row';
+    row.innerHTML=`<span class="bt-ts">${e.ts}</span><span class="bt-sym ${e.type}">${e.label}</span><span class="bt-side ${e.side}">${e.side}</span><span class="bt-txt ${e.cls}">${e.text}</span>`;
+    b.appendChild(row);
+  });
+}
+
+function log(msg,cls=''){
+  const s=$('tkStream'); const l=document.createElement('div'); l.className='tk-line';
+  l.innerHTML=`<span class="ts">${now()}</span> ${cls?`<span class="${cls}">`:''}${msg}${cls?'</span>':''}`;
+  s.innerHTML=''; s.appendChild(l);
+}
+function pingPipe(node){const e=$(node);if(!e)return;e.classList.add('active');}
+
+// ========== 시작금액 적용 ==========
+$('startBal').addEventListener('input',e=>{let v=e.target.value.replace(/[^0-9]/g,'');e.target.value=v?Number(v).toLocaleString('ko-KR'):'';});
+$('btnApplyBal').addEventListener('click',()=>{
+  const v=Number($('startBal').value.replace(/[^0-9]/g,''))||0;
+  if(v<=0)return;
+  state.startTotal=v; state.total=v;
+  state.bac.start=Math.round(v*state.allocBac); state.bac.bal=state.bac.start;
+  state.coin.start=Math.round(v*state.allocCoin); state.coin.bal=state.coin.start;
+  state.gold.start=v-state.bac.start-state.coin.start; state.gold.bal=state.gold.start;
+  renderAllocation();
+  log(`운용 자본 변경 → ${won(v)} (바카라 ${Math.round(state.allocBac*100)}% / 코인 ${Math.round(state.allocCoin*100)}% / 금 ${Math.round(state.allocGold*100)}%)`,'ok');
+  pingPipe('pn-engine');
+});
+
+// ========== 봇 시작/정지 ==========
+let loop=null, coinLoop=null;
+function startBot(){
+  state.running=true;
+  $('botPill').className='pill running';$('botPillTxt').textContent='가동중';
+  $('btnBot').textContent='봇 정지';$('btnBot').classList.add('danger');
+  $('engStatus').textContent='가동중';$('pmCrawl').textContent='crawler · binance ws · 수신중';
+  $('pmEngine').textContent='bet-engine · 판정중';$('pmExe').textContent='real_bet_signal · 전송중';
+  ['pn-crawl','pn-engine','pn-exe'].forEach(pingPipe);
+  log('봇 가동 — 바카라 시그널 + 펀딩 롱숏 수신 개시','ok');
+  // 데모 타이머 제거됨 - loadRealUnified가 실데이터 갱신
+}
+function stopBot(){
+  state.running=false;
+  $('botPill').className='pill stopped';$('botPillTxt').textContent='정지';
+  $('btnBot').textContent='봇 시작';$('btnBot').classList.remove('danger');
+  $('engStatus').textContent='정지';$('pmCrawl').textContent='crawler · binance ws · 대기중';
+  $('pmEngine').textContent='bet-engine · 대기중';$('pmExe').textContent='real_bet_signal · 대기중';
+  ['pn-crawl','pn-engine','pn-exe'].forEach(n=>$(n).classList.remove('active'));
+  clearInterval(loop);clearInterval(coinLoop);
+}
+$('btnBot').addEventListener('click',()=>{
+  if(state.running){ stopBot(); log('봇 정지','warnc'); }
+  else startBot();
+});
+function resetAll(){
+  stopBot();
+  // 잔액을 시작금액으로 되돌림
+  state.total=state.startTotal;
+  state.bac.bal=state.bac.start; state.coin.bal=state.coin.start; state.gold.bal=state.gold.start;
+  // 진행 상태·기록 전부 클리어
+  state.rooms={}; state.coinPos=[]; state.road=[]; state.counts={B:0,P:0,T:0}; state.blotter=[];
+  ALGS.forEach(a=>state.algState[a.id]={step:1,room:null,pick:null,betting:false});
+  // 유저 랜덤 재생성
+  genUsers();
+  // DOM 클리어
+  $('beadPlate').innerHTML='';
+  // 재렌더
+  renderAllocation();renderAlgs();renderUsers();renderSignals();renderCoinSigs();renderBlotter();
+  seedGold(); drawGold(); renderGoldSigs(); seedCopy(); renderCopy();
+  log('전체 리셋 — 잔액·기록 초기화, 유저 재생성','warnc');
+}
+$('btnReset').addEventListener('click',resetAll);
+
+// ========== 바카라 로드맵 (하단에서 제거됨 — 카운트만 유지) ==========
+function addBead(r){
+  state.road.push(r);state.counts[r]++;
+  const plate=$('beadPlate'); if(!plate) return;  // 로드맵 UI 제거됨
+  const b=document.createElement('div');
+  b.className=`bead ${r} new`;b.textContent=r==='T'?'T':(r==='B'?'뱅':'플');
+  plate.appendChild(b);
+  while(plate.children.length>96)plate.removeChild(plate.firstChild);
+  plate.scrollLeft=plate.scrollWidth;
+  const eB=$('rmB'),eP=$('rmP'),eT=$('rmT');
+  if(eB)eB.textContent=state.counts.B; if(eP)eP.textContent=state.counts.P; if(eT)eT.textContent=state.counts.T;
+}
+
+// ========== 바카라 틱 ==========
+// ADMIN 설정 금액 그대로: ALG1=10단 계산기값 / ALG5=admin preset4("2600셋팅")
+const ALG1_STEPS=[6949,23555,63240,158077,384715,926326,2220646,5313760,12705560,30370188,72000000,170000000];
+const ALG5_STEPS=[400000,1310000,3140000,6500000,12600000];
+function tickBaccarat(){
+  pingPipe('pn-crawl');
+  const active=Object.values(state.rooms).filter(s=>s.stage!=='win'&&s.stage!=='loss');
+  if(active.length<4&&Math.random()<0.6){
+    const avail=ROOM_NAMES.filter(r=>!state.rooms[r]||['win','loss'].includes(state.rooms[r].stage));
+    if(avail.length){const room=avail[Math.floor(Math.random()*avail.length)];state.rooms[room]={room,pick:Math.random()<0.5?'B':'P',stage:'waiting',remaining:4+Math.floor(Math.random()*4)};}
+  }
+  Object.values(state.rooms).forEach(s=>{
+    if(s.stage==='win'||s.stage==='loss'){s._age=(s._age||0)+1;if(s._age>2)delete state.rooms[s.room];return;}
+    s.remaining--;
+    if(s.remaining<=0)s.stage='entry'; else if(s.remaining<=3)s.stage='imminent';
+  });
+  Object.values(state.rooms).forEach(s=>{
+    if(s.stage!=='entry'||s._bet)return; s._bet=true; pingPipe('pn-engine');
+    let bet=false;
+    ALGS.filter(a=>a.on).forEach(a=>{const st=state.algState[a.id];if(st.betting&&st.room!==s.room)return;st.betting=true;st.room=s.room;st.pick=s.pick;bet=true;});
+    if(bet){
+      const amt=ALG1_STEPS[state.algState.ALG1.step-1]||0;
+      log(`[버퍼] ALG1 · ${s.room} · ${s.pick==='B'?'뱅커':'플레이어'} · ${won(amt)}`,'');
+      pingPipe('pn-exe');
+      const oppPick = s.pick==='B'?'P':'B';   // 메인의 반대 = 양방 헤지
+      USERS.filter(u=>u.strat==='bac').forEach(u=>{
+        const on=ALGS.find(a=>a.id===u.algo)?.on; if(!on)return;
+        const uamt=u.algo==='ALG1'?(ALG1_STEPS[state.algState.ALG1.step-1]||0):(ALG5_STEPS[state.algState.ALG5.step-1]||0);
+        const scaled=Math.round(uamt*(u.bal/50000000));
+        u._bet=true; u._pAmt=scaled; u._pPick=oppPick;
+        u._last=`▶ ${s.room.slice(0,10)}… [반대] ${oppPick==='B'?'뱅커':'플레이어'} ${won(scaled)}`;
+      });
+      renderUsers();
+    }
+    setTimeout(()=>resolveRoom(s.room),800);
+  });
+  renderSignals();renderAlgs();
+}
+function resolveRoom(room){
+  const s=state.rooms[room];if(!s||s._res)return;s._res=true;
+  const roll=Math.random();const result=roll<0.09?'T':(roll<0.545?'B':'P');
+  addBead(result);
+  const winr=result===s.pick, tie=result==='T';
+  ALGS.filter(a=>a.on).forEach(a=>{const st=state.algState[a.id];if(!st.betting||st.room!==room)return;
+    const amt=a.id==='ALG5'?(ALG5_STEPS[st.step-1]||0):(ALG1_STEPS[st.step-1]||0);
+    if(tie)return;
+    if(winr){state.bac.bal+=Math.round(amt*0.95);st.betting=false;st.step=1;st.room=null;st.pick=null;}
+    else{state.bac.bal-=amt;st.step++;if(st.step>a.maxStep){st.step=1;st.betting=false;st.room=null;st.pick=null;log(`${a.id} ${room} 풀단계 소진 리셋`,'bad');}else st.betting=false;}
+  });
+  USERS.filter(u=>u.strat==='bac'&&u._pAmt).forEach(u=>{
+    if(tie){return;}
+    if(u._pPick===result){u.bal+=Math.round(u._pAmt*0.95);u._last=`✓ 적중 +${won(Math.round(u._pAmt*0.95))}`;}
+    else{u.bal-=u._pAmt;u._last=`✗ 실패 -${won(u._pAmt)}`;}
+    u._pAmt=null;u._bet=false;
+  });
+  s.stage=tie?'imminent':(winr?'win':'loss');
+  if(tie){s._bet=false;s._res=false;s.remaining=1;}
+  const rl=result==='T'?'타이':(result==='B'?'뱅커':'플레이어');
+  log(`[결과] ${room} → ${rl} · ${winr?'적중':tie?'타이':'실패'}`,winr?'ok':tie?'warnc':'bad');
+  renderAllocation();renderSignals();renderAlgs();renderUsers();
+}
+
+// ========== 선물 틱 (코인 펀딩 롱숏 + 금선물) ==========
+function tickFutures(){
+  // 진행 포지션 갱신 (코인+금)
+  state.coinPos.forEach(p=>{
+    p.ttl--;
+    const vol = p.type==='gold'?0.14:0.4;  // 금은 변동성 작음
+    const drift=(Math.random()-0.48)*vol;
+    p.pnl += (p.side==='LONG'?drift:-drift) + p.funding*100*0.05;
+  });
+  // 청산
+  const closing=state.coinPos.filter(p=>p.ttl<=0);
+  closing.forEach(p=>{
+    const pool = p.type==='gold'?state.gold:state.coin;
+    const gain=Math.round(pool.bal*0.02*(p.pnl/100)*p.lev);
+    pool.bal+=gain;
+    const ustrat=p.type==='gold'?'gold':'coin';
+    const oppSide=p.side==='LONG'?'SHORT':'LONG';   // 유저는 반대 포지션(양방 헤지)
+    USERS.filter(u=>u.strat===ustrat).forEach(u=>{const g=Math.round(u.bal*0.02*(-p.pnl/100)*p.lev);u.bal+=g;u._last=`${symName(p)} [반대]${oppSide} 청산 ${-p.pnl>=0?'+':''}${(-p.pnl).toFixed(2)}% → ${g>=0?'+':''}${won(g)}`;});
+    log(`[선물] ${symName(p)} ${p.side} 청산 · ${p.pnl>=0?'+':''}${p.pnl.toFixed(2)}% · ${gain>=0?'+':''}${won(gain)}`,p.pnl>=0?'lg':'sh');
+    addBlotter({ts:now(),label:symLabel(p),side:p.side,type:p.type,cls:p.pnl>=0?'lg':'sh',text:`청산 ${p.pnl>=0?'+':''}${p.pnl.toFixed(2)}% · ${gain>=0?'+':''}${won(gain)}`});
+  });
+  state.coinPos=state.coinPos.filter(p=>p.ttl>0);
+  // 새 시그널 (코인 펀딩 극단 or 금선물)
+  if(state.coinPos.length<5 && Math.random()<0.55){
+    const isGold=Math.random()<0.38;   // 38% 금선물
+    const side=Math.random()<0.5?'LONG':'SHORT';
+    const algo=Math.random()<0.5?'공격형':'안정형';
+    const lev=Math.random()<0.6?1:2;
+    let p;
+    if(isGold){
+      const g=GOLD_ASSETS[Math.floor(Math.random()*GOLD_ASSETS.length)];
+      if(state.coinPos.find(x=>x.sym===g.sym))return;
+      const entry=g.base*(1+(Math.random()-0.5)*0.01);
+      p={type:'gold',sym:g.sym,name:g.name,side,funding:(Math.random()*0.03+0.01)/100,entry:Math.round(entry*100)/100,lev,algo,pnl:0,ttl:3+Math.floor(Math.random()*3)};
+    }else{
+      const sym=COIN_SYMS[Math.floor(Math.random()*COIN_SYMS.length)];
+      if(state.coinPos.find(x=>x.sym===sym))return;
+      const entry=sym==='ETHUSDT'?2400+Math.random()*200:sym==='SOLUSDT'?140+Math.random()*30:sym==='BNBUSDT'?580+Math.random()*40:Math.random()*3+0.4;
+      p={type:'coin',sym,side,funding:(Math.random()*0.08+0.02)/100,entry:Math.round(entry*100)/100,lev,algo,pnl:0,ttl:3+Math.floor(Math.random()*3)};
+    }
+    state.coinPos.push(p);
+    pingPipe('pn-crawl');pingPipe('pn-engine');pingPipe('pn-exe');
+    log(`[선물] ${symName(p)} ${side} 진입 · ${p.type==='gold'?'MA이격':'펀딩'} ${(p.funding*100).toFixed(3)}% · ${lev}x · ${algo}`,side==='LONG'?'lg':'sh');
+    addBlotter({ts:now(),label:symLabel(p),side,type:p.type,cls:'',text:`진입 ${p.type==='gold'?'$'+p.entry.toLocaleString():usd(p.entry)} · ${lev}x · ${algo}`});
+    const ustrat=p.type==='gold'?'gold':'coin', oppEntry=side==='LONG'?'SHORT':'LONG';
+    USERS.filter(u=>u.strat===ustrat).forEach(u=>{u._last=`▶ ${symName(p)} [반대]${oppEntry} 진입 ${lev}x`;});
+  }
+  renderCoinSigs();renderAllocation();renderUsers();renderGoldSigs();tickGold();
+}
+
+// ========== 바이낸스 실시간 차트 ==========
+const cv=$('coinChart'), ctx=cv.getContext('2d');
+function fitCanvas(){const r=cv.getBoundingClientRect();cv.width=r.width*devicePixelRatio;cv.height=r.height*devicePixelRatio;ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);}
+window.addEventListener('resize',()=>{fitCanvas();drawChart();});
+
+function seedCandles(base){
+  state.candles=[]; let p=base;
+  for(let i=0;i<60;i++){const o=p;const ch=(Math.random()-0.5)*base*0.004;const c=o+ch;const hi=Math.max(o,c)+Math.random()*base*0.002;const lo=Math.min(o,c)-Math.random()*base*0.002;state.candles.push({o,h:hi,l:lo,c});p=c;}
+  state.btc.price=p;state.btc.open=state.candles[0].o;
+}
+function drawChart(){
+  const w=cv.getBoundingClientRect().width,h=cv.getBoundingClientRect().height;
+  ctx.clearRect(0,0,w,h);
+  if(!state.candles.length)return;
+  const cs=state.candles;
+  let hi=-1e9,lo=1e9;cs.forEach(k=>{hi=Math.max(hi,k.h);lo=Math.min(lo,k.l);});
+  const pad=(hi-lo)*0.1;hi+=pad;lo-=pad;const rng=hi-lo||1;
+  const px=25, plotW=w-px-8, plotH=h-24;
+  const y=v=>8+(hi-v)/rng*plotH;
+  // 격자
+  ctx.strokeStyle='rgba(42,58,52,.5)';ctx.lineWidth=1;ctx.font="9px 'IBM Plex Mono'";ctx.fillStyle='#556860';
+  for(let i=0;i<=4;i++){const gy=8+i/4*plotH;ctx.beginPath();ctx.moveTo(px,gy);ctx.lineTo(w-8,gy);ctx.stroke();ctx.fillText((hi-i/4*rng).toFixed(0),2,gy+3);}
+  // 캔들
+  const cw=plotW/cs.length;
+  cs.forEach((k,i)=>{const cx=px+i*cw+cw/2;const up=k.c>=k.o;ctx.strokeStyle=up?'#3DD68C':'#E5484D';ctx.fillStyle=up?'#3DD68C':'#E5484D';
+    ctx.beginPath();ctx.moveTo(cx,y(k.h));ctx.lineTo(cx,y(k.l));ctx.stroke();
+    const bw=Math.max(1.5,cw*0.6);const yo=y(k.o),yc=y(k.c);ctx.fillRect(cx-bw/2,Math.min(yo,yc),bw,Math.max(1,Math.abs(yc-yo)));});
+  // 현재가 라인
+  const last=cs[cs.length-1].c;ctx.strokeStyle='rgba(224,179,65,.6)';ctx.setLineDash([3,3]);ctx.beginPath();ctx.moveTo(px,y(last));ctx.lineTo(w-8,y(last));ctx.stroke();ctx.setLineDash([]);
+}
+function updatePriceUI(){
+  if(!state.btc.price)return;
+  $('chartPrice').textContent=usd(state.btc.price);
+  const chg=(state.btc.price-state.btc.open)/state.btc.open*100;
+  $('chartChg').textContent=(chg>=0?'+':'')+chg.toFixed(2)+'%';$('chartChg').className='chg '+(chg>=0?'up':'down');
+}
+
+// 바이낸스 WebSocket 시도 → 실패 시 시뮬레이션
+function connectBinance(){
+  let connected=false, simTimer=null;
+  const startSim=(base)=>{
+    if(!state.candles.length)seedCandles(base);
+    $('wsTxt').textContent='시뮬레이션 모드 (WS 미연결)';$('wsDot').className='cd';
+    simTimer=setInterval(()=>{
+      const cur=state.candles[state.candles.length-1];
+      const ch=(Math.random()-0.5)*cur.c*0.0015;cur.c+=ch;cur.h=Math.max(cur.h,cur.c);cur.l=Math.min(cur.l,cur.c);
+      state.btc.price=cur.c;
+      if(Math.random()<0.15){const o=cur.c;state.candles.push({o,h:o,l:o,c:o});if(state.candles.length>60)state.candles.shift();}
+      updatePriceUI();drawChart();
+    },900);
+  };
+  try{
+    const ws=new WebSocket('wss://fstream.binance.com/ws/btcusdt@kline_1m');
+    const to=setTimeout(()=>{if(!connected){try{ws.close();}catch(e){}startSim(64000);}},3500);
+    ws.onopen=()=>{connected=true;clearTimeout(to);$('wsTxt').textContent='binance ws · BTCUSDT 실시간';$('wsDot').className='cd up';log('바이낸스 WebSocket 연결 — BTCUSDT 실시간 수신','ok');};
+    ws.onmessage=e=>{
+      const k=JSON.parse(e.data).k; const o=+k.o,h=+k.h,l=+k.l,c=+k.c;
+      if(!state.candles.length){seedCandles(c);}
+      const last=state.candles[state.candles.length-1];
+      if(last._t===k.t){last.o=o;last.h=h;last.l=l;last.c=c;} else {state.candles.push({o,h,l,c,_t:k.t});if(state.candles.length>60)state.candles.shift();}
+      if(!state.btc.open)state.btc.open=state.candles[0].o;
+      state.btc.price=c;updatePriceUI();drawChart();
+    };
+    ws.onerror=()=>{if(!connected){clearTimeout(to);startSim(64000);}};
+    ws.onclose=()=>{if(!connected&&!simTimer)startSim(64000);};
+  }catch(e){startSim(64000);}
+}
+
+// ========== 금선물 미니차트 (XAUUSD 시뮬 — 바이낸스엔 금 선물 없음) ==========
+const gcv=$('goldChart'), gctx=gcv?gcv.getContext('2d'):null;
+const gold={price:2640, open:2640, candles:[]};
+function fitGold(){ if(!gcv)return; const r=gcv.getBoundingClientRect(); gcv.width=r.width*devicePixelRatio; gcv.height=r.height*devicePixelRatio; gctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0); }
+function seedGold(){ gold.candles=[]; let p=2640; for(let i=0;i<50;i++){const o=p;const c=o+(Math.random()-0.5)*6;const hi=Math.max(o,c)+Math.random()*3;const lo=Math.min(o,c)-Math.random()*3;gold.candles.push({o,h:hi,l:lo,c});p=c;} gold.price=p; gold.open=gold.candles[0].o; }
+function drawGold(){
+  if(!gctx)return; const w=gcv.getBoundingClientRect().width,h=gcv.getBoundingClientRect().height;
+  gctx.clearRect(0,0,w,h); const cs=gold.candles; if(!cs.length)return;
+  let hi=-1e9,lo=1e9; cs.forEach(k=>{hi=Math.max(hi,k.h);lo=Math.min(lo,k.l);});
+  const pad=(hi-lo)*0.12||1; hi+=pad; lo-=pad; const rng=hi-lo||1;
+  const plotH=h-6, y=v=>3+(hi-v)/rng*plotH, cw=w/cs.length;
+  cs.forEach((k,i)=>{const cx=i*cw+cw/2;const up=k.c>=k.o;gctx.strokeStyle=up?'#3DD68C':'#E5484D';gctx.fillStyle=up?'#3DD68C':'#E5484D';
+    gctx.beginPath();gctx.moveTo(cx,y(k.h));gctx.lineTo(cx,y(k.l));gctx.stroke();
+    const bw=Math.max(1.2,cw*0.6),yo=y(k.o),yc=y(k.c);gctx.fillRect(cx-bw/2,Math.min(yo,yc),bw,Math.max(1,Math.abs(yc-yo)));});
+  const last=cs[cs.length-1].c; gctx.strokeStyle='rgba(224,179,65,.5)';gctx.setLineDash([3,3]);gctx.beginPath();gctx.moveTo(0,y(last));gctx.lineTo(w,y(last));gctx.stroke();gctx.setLineDash([]);
+}
+function tickGold(){
+  if(!gold.candles.length)return; const cur=gold.candles[gold.candles.length-1];
+  cur.c+=(Math.random()-0.5)*2.5; cur.h=Math.max(cur.h,cur.c); cur.l=Math.min(cur.l,cur.c); gold.price=cur.c;
+  if(Math.random()<0.2){const o=cur.c;gold.candles.push({o,h:o,l:o,c:o});if(gold.candles.length>50)gold.candles.shift();}
+  const gp=$('goldPrice'); if(gp)gp.textContent='$'+gold.price.toFixed(2);
+  const chg=(gold.price-gold.open)/gold.open*100, gc=$('goldChg');
+  if(gc){gc.textContent=(chg>=0?'+':'')+chg.toFixed(2)+'%';gc.className='chg '+(chg>=0?'up':'down');}
+  drawGold();
+}
+function renderGoldSigs(){
+  const c=$('goldSigs'); if(!c)return;
+  const golds=state.coinPos.filter(p=>p.type==='gold');
+  if(!golds.length){ c.innerHTML='<div class="gold-empty">금 시그널 대기중 (XAU·XAG 펀딩/이격)</div>'; return; }
+  c.innerHTML='';
+  golds.forEach(p=>{
+    const el=document.createElement('div'); el.className='gold-sig';
+    el.innerHTML=`<span class="gs-side ${p.side}">${p.side}</span><span class="gs-sym">${symName(p)}</span><span>진입 $${p.entry.toLocaleString()} · ${p.lev}x · ${p.algo}</span><span class="gs-pnl ${p.pnl>=0?'up':'down'}">${p.pnl>=0?'+':''}${p.pnl.toFixed(2)}%</span>`;
+    c.appendChild(el);
+  });
+}
+// ========== 카피트레이딩 (Myfxbook 연동 가정 — RoboForex #21554254) ==========
+const copyData={ gain:247.8, dd:18.4, followers:342, curve:[] };
+function seedCopy(){ copyData.curve=[]; let v=100; for(let i=0;i<60;i++){ v*= 1+((Math.random()-0.42)*0.03); copyData.curve.push(v); } // 우상향 편향
+  copyData.gain=Math.round((copyData.curve[copyData.curve.length-1]-100)*10)/10; }
+function drawCopy(){
+  const cv=$('copyChart'); if(!cv)return; const ctx=cv.getContext('2d');
+  const r=cv.getBoundingClientRect(); cv.width=r.width*devicePixelRatio; cv.height=r.height*devicePixelRatio; ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
+  const w=r.width,h=r.height; ctx.clearRect(0,0,w,h);
+  const d=copyData.curve; if(!d.length)return;
+  let mn=Math.min(...d),mx=Math.max(...d); const rng=mx-mn||1;
+  const y=v=>4+(mx-v)/rng*(h-8), x=i=>i/(d.length-1)*w;
+  // 채움
+  const grad=ctx.createLinearGradient(0,0,0,h); grad.addColorStop(0,'rgba(224,179,65,.25)'); grad.addColorStop(1,'rgba(224,179,65,0)');
+  ctx.beginPath(); ctx.moveTo(0,h); d.forEach((v,i)=>ctx.lineTo(x(i),y(v))); ctx.lineTo(w,h); ctx.closePath(); ctx.fillStyle=grad; ctx.fill();
+  // 라인
+  ctx.beginPath(); d.forEach((v,i)=>{i?ctx.lineTo(x(i),y(v)):ctx.moveTo(x(i),y(v));}); ctx.strokeStyle='#E0B341'; ctx.lineWidth=1.5; ctx.stroke();
+}
+function renderCopy(){
+  const g=$('copyGain'); if(g){g.textContent=(copyData.gain>=0?'+':'')+copyData.gain+'%';g.className='v '+(copyData.gain>=0?'up':'down');}
+  const dd=$('copyDd'); if(dd)dd.textContent='-'+copyData.dd+'%';
+  const f=$('copyFollowers'); if(f)f.textContent=copyData.followers;
+  drawCopy();
+}
+
+// ========== 초기화 ==========
+fitCanvas(); seedCandles(64000); drawChart(); updatePriceUI();
+fitGold(); seedGold(); drawGold();
+seedCopy(); renderCopy(); renderGoldSigs();
+renderAllocation();renderAlgs();renderUsers();renderSignals();renderCoinSigs();
+renderBlotter();renderFills();
+connectBinance();
+window.addEventListener('resize',()=>{ fitGold(); drawGold(); drawCopy(); });
+// 금 UI 숨김 (금 완전 제외)
+function hideGoldUI(){
+  // 상단 금 범례
+  const lg=document.getElementById('legGold'); if(lg){const leg=lg.closest('.alloc-leg'); if(leg) leg.style.display='none';}
+  // 하단 금차트(0번)·카피트레이딩(2번) 패널 숨김, 블로터만 전체폭
+  const panels=document.querySelectorAll('.bottom .bottom-panel');
+  panels.forEach((p,i)=>{ if(i===0||i===2) p.style.display='none'; });
+  const bottom=document.querySelector('.bottom'); if(bottom) bottom.style.gridTemplateColumns='1fr';
+  // 블로터 헤더 문구
+  document.querySelectorAll('.bottom-panel .bp-head .t').forEach(t=>{ if(t.textContent.includes('선물 체결')) t.innerHTML='바카라 체결 로그 · ALG1~6'; });
+}
+hideGoldUI();
+// 실데이터 로더 시작은 _UAPI 선언 뒤(파일 하단)에서 호출
+
+
+// ═══════════ 실데이터 연동 (WangPlay 통합터미널) ═══════════
+const _UAPI='https://0fef-15-165-33-67.ngrok-free.app';
+const _UCLAMP=0.0001;
+function _coinPerfU(results,signals){
+  if(!results||!results.length) return {cum:-0.37,n:0};
+  const fmap={}; (signals||[]).forEach(s=>{const fv=parseFloat(s.funding); if(!isNaN(fv)) fmap[String(s.ts)+'|'+s.symbol]=fv;});
+  let rows=results.map(r=>({ts:+r.ts,sym:(r.symbol||'').replace('USDT',''),side:r.side,pnl:+r.pnl||0,f:fmap[String(r.ts)+'|'+r.symbol]})).filter(r=>r.ts).sort((a,b)=>a.ts-b.ts);
+  const hasF=rows.some(r=>r.f!==undefined&&r.f!==null);
+  const ext=hasF?rows.filter(r=>r.f!==undefined&&r.f!==null&&(r.side==='SHORT'?r.f>_UCLAMP:r.f<-_UCLAMP)):rows;
+  const use=ext.length?ext:rows;
+  const cnt={}; use.forEach(r=>cnt[r.ts]=(cnt[r.ts]||0)+1);
+  const TOT=1e8,DEP=5e7,CAP=5e6; let eq=1;
+  use.forEach(r=>{const w=Math.min(DEP/cnt[r.ts],CAP)/TOT; eq*=(1+r.pnl*w);});
+  return {cum:(eq-1)*100, n:use.length};
+}
+async function loadRealUnified(){
+  try{
+    const H={headers:{'ngrok-skip-browser-warning':'1'}};
+    const [bacc,res,sig]=await Promise.all([
+      fetch(_UAPI+'/api/baccarat',H).then(r=>r.json()).catch(()=>null),
+      fetch(_UAPI+'/api/results',H).then(r=>r.json()).catch(()=>null),
+      fetch(_UAPI+'/api/signals',H).then(r=>r.json()).catch(()=>null)
+    ]);
+    if(bacc){
+      state.bac.bal = bacc.balance || state.bac.start;
+      state.bac.start = bacc.startBalance || state.bac.start;  // 실제 시작잔액 → 정확한 수익률
+      state.running = true;
+      // 방 시그널 (웨이팅 + 액티브)
+      state.rooms={};
+      (bacc.pairPickWaiting||[]).forEach((w,i)=>{
+        state.rooms['w'+i]={room:w.room||'', pick:(String(w.pick||'B').toUpperCase().startsWith('P'))?'P':'B', stage:'waiting', remaining:w.step||2, algo:w.source||''};
+      });
+      (bacc.activeBets||[]).forEach((a,i)=>{
+        const pk=String(a.pick||'').toUpperCase();
+        state.rooms['a'+i]={room:a.room_name||'', pick:pk.startsWith('P')?'P':'B', stage:'entry', remaining:0, algo:a.source||''};
+      });
+      // ── 예비 시그널: recentLogs의 [패턴감지]·[배팅임박] 파싱 (프론트처럼 웨이팅존 표출) ──
+      const _pend={};
+      (bacc.recentLogs||[]).slice().sort((a,b)=>(a.time||0)-(b.time||0)).forEach(l=>{
+        const m=l.msg||''; let mm;
+        if((mm=m.match(/\[배팅임박\]\s*(.+?)\s*\|\s*(뱅커|플레이어)\s*\|\s*(\d+)판 전/))){
+          const rm=mm[1].trim(), rem=+mm[3];
+          _pend[rm]={room:rm, pick:mm[2]==='플레이어'?'P':'B', stage:rem<=3?'imminent':'waiting', remaining:rem, algo:'예비'};
+        } else if((mm=m.match(/\[패턴감지\]\s*(.+?)\s*\|\s*(뱅커|플레이어)\s*\|\s*(\d+)판 후/))){
+          const rm=mm[1].trim(), rem=+mm[3];
+          _pend[rm]={room:rm, pick:mm[2]==='플레이어'?'P':'B', stage:'waiting', remaining:rem, algo:'예비'};
+        }
+      });
+      // 이미 activeBets/waiting에 있는 방은 예비로 덮어쓰지 않음
+      const _exist=new Set(Object.values(state.rooms).map(r=>r.room));
+      Object.values(_pend).forEach((p,i)=>{ if(!_exist.has(p.room)) state.rooms['p'+i]=p; });
+      // ALG 상태 (실배팅중 표시)
+      const acts=bacc.activeBets||[];
+      ALGS.forEach(a=>{
+        const ab=acts.find(b=>b.source===a.id);
+        state.algState[a.id].betting = !!ab;
+        if(ab){ state.algState[a.id].step=ab.step||1; state.algState[a.id].pick=(String(ab.pick||'').toUpperCase().startsWith('P'))?'P':'B'; }
+      });
+      // 바카라 체결 블로터 (history 전체합산)
+      if(bacc.history&&bacc.history.length){
+        state.blotter=bacc.history.slice(0,30).map(hh=>{
+          const win = hh.result==='WIN' || (hh.profit||0)>0;
+          const side = String(hh.pick||'').toUpperCase().startsWith('P')?'P':'B';
+          const room = (hh.room_name||hh.room||'').slice(0,8);
+          const pf = hh.profit||0;
+          return {
+            ts:new Date(hh.time).toTimeString().slice(0,8),
+            type:'', label:(hh.source||'ALG'),
+            side:side, cls:win?'lg':'sh',
+            text:`${room} ${hh.result||''} ${pf>=0?'+':''}₩${pf.toLocaleString()}`
+          };
+        });
+      }
+    }
+    if(res){
+      const cp=_coinPerfU(res,sig);
+      state.coin.start = 100000000;  // 코인 1억 기준 운용
+      state.coin.bal = Math.round(state.coin.start*(1+cp.cum/100));
+      // ── 코인 = 진행 중 포지션 (signals에서 exit_ts 미래 = 열린 포지션, perf 방식) ──
+      const _now=Date.now();
+      const _open=(sig||[]).filter(s=>{
+        const et=+s.exit_ts; return et && et>_now;
+      }).map(s=>({
+        type:'coin', sym:(s.symbol||'').replace('USDT',''),
+        side:(s.side==='LONG'||s.side==='SHORT')?s.side:'LONG',
+        funding:parseFloat(s.funding)||0, entry:parseFloat(s.price)||0, exit:0, lev:1, algo:'펀딩',
+        pnl:0, closed:false, ttl:Math.max(0,Math.round((+s.exit_ts-_now)/60000)), ts:+s.ts
+      })).sort((a,b)=>b.ts-a.ts);
+      state.coinPos=_open;
+    }
+    // 금 완전 제거 (총합·수익 왜곡 방지)
+    state.gold.bal=0; state.gold.start=0; state.allocGold=0;
+    state.startTotal = state.bac.start + state.coin.start;  // 바카라시작(1억) + 코인(1억) = 2억
+    // ── 통합 체결내역: 바카라 history + 코인 results 시간순 병합 ──
+    const _fills=[];
+    if(bacc && bacc.history){
+      bacc.history.forEach(hh=>{
+        const t=hh.time||0;
+        _fills.push({ kind:'bac', _t:t, ts:new Date(t).toTimeString().slice(0,8),
+          src:hh.source||'ALG', room:(hh.room_name||hh.room||'').slice(0,12),
+          pick:String(hh.pick||'').toUpperCase().startsWith('P')?'P':'B',
+          result:hh.result||'', win:(hh.result==='WIN'||(hh.profit||0)>0), pnl:hh.profit||0 });
+      });
+    }
+    if(res){
+      res.map(r=>({t:+r.ts,sym:(r.symbol||'').replace('USDT',''),side:r.side,
+        pnl:parseFloat(r.pnl)||0,entry:parseFloat(r.entry)||0,exit:parseFloat(r.exit)||0,carry:parseFloat(r.carry)||0}))
+        .filter(r=>r.t).forEach(r=>{
+          _fills.push({ kind:'coin', _t:r.t, ts:new Date(r.t).toTimeString().slice(0,8),
+            sym:r.sym, side:(r.side==='LONG'||r.side==='SHORT')?r.side:'SHORT',
+            funding:r.carry, entry:r.entry, exit:r.exit, pnl:r.pnl*100 });
+      });
+    }
+    _fills.sort((a,b)=>b._t-a._t);
+    state.fills=_fills.slice(0,40);
+    // 렌더
+    renderAllocation(); renderAlgs(); renderSignals(); renderCoinSigs(); renderBlotter(); renderFills();
+    $('engStatus').textContent='가동중';
+    $('pmCrawl').textContent='crawler · binance ws · 수신중';
+    $('pmEngine').textContent='bet-engine · 판정중';
+    $('pmExe').textContent='real_bet_signal · 전송중';
+    const bp=$('botPill'); if(bp){bp.className='pill running'; $('botPillTxt').textContent='가동중';}
+  }catch(e){ console.log('unified load skip',e); }
+}
+// 실데이터 로더 시작 (모든 선언 이후)
+loadRealUnified(); setInterval(loadRealUnified, 5000);
+</script>
+</body>
+</html>
